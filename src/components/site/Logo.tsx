@@ -6,19 +6,31 @@
  * Navy is for light surfaces; Reverse (white) is for dark surfaces.
  */
 
-export function LogoMark({ className = "h-8 w-auto", reverse = false }: { className?: string; reverse?: boolean }) {
+export function LogoMark({ className = "h-8 w-auto" }: { className?: string }) {
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={`/brand/GridOps-Mark-${reverse ? "Reverse" : "Navy"}.svg`} alt="" aria-hidden="true" width={40} height={40} className={className} />
+    <span className="inline-flex">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/brand/GridOps-Mark-Navy.svg" alt="" aria-hidden="true" width={40} height={40} className={`logo-light ${className}`} />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/brand/GridOps-Mark-Reverse.svg" alt="" aria-hidden="true" width={40} height={40} className={`logo-dark ${className}`} />
+    </span>
   );
 }
 
-/** Primary lockup used in the header and footer. */
-export function Wordmark({ className = "h-8 w-auto sm:h-9", reverse = false, full = false }: { className?: string; reverse?: boolean; full?: boolean }) {
+/**
+ * Primary lockup used in the header and footer. Renders both the navy and the
+ * reverse (white) lockup; CSS shows the one that fits the current theme so the
+ * mark is legible on both light and dark surfaces.
+ */
+export function Wordmark({ className = "h-8 w-auto sm:h-9", full = false }: { className?: string; full?: boolean }) {
   const variant = full ? "Full" : "Compact";
-  const tone = reverse ? "Reverse" : "Navy";
+  const w = full ? 2260 : 1790;
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={`/brand/GridOps-${variant}-${tone}.svg`} alt="GridOps Labs" width={full ? 2260 : 1790} height={620} className={className} />
+    <span className="inline-flex items-center">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={`/brand/GridOps-${variant}-Navy.svg`} alt="GridOps Labs" width={w} height={620} className={`logo-light ${className}`} />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={`/brand/GridOps-${variant}-Reverse.svg`} alt="GridOps Labs" width={w} height={620} className={`logo-dark ${className}`} />
+    </span>
   );
 }
