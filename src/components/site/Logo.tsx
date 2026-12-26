@@ -22,7 +22,7 @@ export function LogoMark({ className = "h-8 w-auto" }: { className?: string }) {
  * reverse (white) lockup; CSS shows the one that fits the current theme so the
  * mark is legible on both light and dark surfaces.
  */
-export function Wordmark({ className = "h-8 w-auto sm:h-9", full = false }: { className?: string; full?: boolean }) {
+export function Wordmark({ className = "h-10 w-auto sm:h-12", full = false }: { className?: string; full?: boolean }) {
   const variant = full ? "Full" : "Compact";
   const w = full ? 2260 : 1790;
   return (
