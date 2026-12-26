@@ -8,7 +8,7 @@ export function NotFoundView() {
       <p className="mt-4 max-w-[55ch] text-lg text-ink-2">The address may have changed, or the page doesn&apos;t exist yet.</p>
       <div className="mt-8 flex flex-wrap gap-3">
         <Link href="/" className="btn btn-ink">Home</Link>
-        <Link href="/decision-labs" className="btn btn-ghost">Decision Labs</Link>
+        <Link href="/scenarios" className="btn btn-ghost">Scenarios</Link>
       </div>
     </div>
   );

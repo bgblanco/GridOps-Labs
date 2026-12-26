@@ -558,6 +558,8 @@ export interface DebriefConfig {
   scopeNotes: string[];
   /** Label each info/inspection id for the "inspected / not inspected" lists */
   inspectableLabels?: Record<string, string>;
+  /** A short (2–3 item) targeted practice drill shown after the debrief. */
+  drill?: string[];
 }
 
 export interface Scenario {

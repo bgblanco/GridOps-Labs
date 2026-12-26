@@ -98,7 +98,7 @@ const WRK: CompetencyId = "WORKLOAD_PRIORITIZATION";
  */
 export const catalog: CatalogScenario[] = [
   // 1 — Restoration & Switching (10)
-  { id: "DL-001", slug: "dl-001", title: "The Easy Tie", domain: "restoration", difficulty: "operational", status: "available", featured: true, summary: "A feeder locks out. The closest tie is available — but available is not the same as suitable.", competencies: [SYS, ELE, INF, JUD] },
+  { id: "DL-001", slug: "dl-001-the-easy-tie", title: "The Easy Tie", domain: "restoration", difficulty: "operational", status: "available", featured: true, summary: "A feeder locks out. A tie to Feeder 121 looks available and a crew is standing by — but a connection is not capacity.", competencies: [SYS, ELE, INF, JUD] },
   { id: "DL-002", title: "The Backfeed Question", domain: "restoration", difficulty: "operational", status: "planned", summary: "A customer generator backfeeds the line through an optional interlock. Assume energized until proven dead.", competencies: [SYS, ELE], image: "/scenarios/backfeed.jpg", imageAlt: "Pixel illustration: a lineworker tests for backfeed from a customer's generator during a storm." },
   { id: "DL-003", title: "One More Section", domain: "restoration", difficulty: "foundational", status: "planned", summary: "Pick up customers section by section without over-reaching the source.", competencies: [SYS, JUD] },
   { id: "DL-004", title: "Restore Now or Verify First", domain: "restoration", difficulty: "operational", status: "in-development", summary: "Customers are out and a quick close is tempting — before the field confirms.", competencies: [JUD, INF, EXE] },

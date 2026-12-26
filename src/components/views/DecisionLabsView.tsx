@@ -181,7 +181,7 @@ function FeaturedCard({ s }: { s: CatalogScenario }) {
         <p className="mt-2 flex-1 text-[0.95rem] leading-relaxed text-ink-2">{s.summary}</p>
         <div className="mt-4">
           {playable ? (
-            <Link href={`/labs/${s.slug}`} className="btn btn-ink min-h-[40px] px-4 text-sm">Try lab</Link>
+            <Link href={`/scenarios/${s.slug}`} className="btn btn-ink min-h-[40px] px-4 text-sm">Try lab</Link>
           ) : (
             <span className="text-sm text-muted">{s.status === "in-development" ? "In development" : "Planned"}</span>
           )}
@@ -208,7 +208,7 @@ function ScenarioCard({ s }: { s: CatalogScenario }) {
 
       <h3 className="mt-2 font-display text-[1.25rem] font-semibold leading-tight text-ink">
         {playable ? (
-          <Link href={`/labs/${s.slug}`} className="after:absolute after:inset-0 hover:underline decoration-[var(--accent)] decoration-2 underline-offset-4">
+          <Link href={`/scenarios/${s.slug}`} className="after:absolute after:inset-0 hover:underline decoration-[var(--accent)] decoration-2 underline-offset-4">
             {s.title}
           </Link>
         ) : (

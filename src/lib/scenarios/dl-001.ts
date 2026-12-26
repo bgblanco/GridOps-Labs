@@ -679,6 +679,11 @@ export const dl001: Scenario = {
       "The capacity screen uses abstract model units for a simplified planning exercise. It is not amps, not a field rating, and does not model voltage, cold-load pickup, protection, or splitting load across more than one path.",
       "Nothing in this lab authorizes a field operation. Follow your utility's procedures, switching orders, and authorization requirements.",
     ],
+    drill: [
+      "Given a tie with 50 units of room, 72 already on the path, and a 100-unit limit — how large a block fits? (Answer: 28.)",
+      "A crew radios that they're standing by at a tie. What does that establish about the path's capacity? (Nothing.)",
+      "Run the replay: the load picture is lighter. Does the same 36-unit block still need to be deferred?",
+    ],
     inspectableLabels: {
       "info-breaker": "Reported breaker state",
       "info-crew": "Crew position",

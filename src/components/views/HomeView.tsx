@@ -21,20 +21,20 @@ export function HomeView() {
         <div className="max-w-3xl">
           <p className="nameplate text-accent-ink">Distribution operator training</p>
           <h1 className="mt-3 text-[clamp(2.5rem,6.2vw,4.3rem)] font-semibold leading-[1.02] text-ink">
-            Practice the decisions before they happen on the desk.
+            Practice the decisions behind power restoration.
           </h1>
-          <p className="mt-5 font-display text-[1.35rem] font-medium leading-snug text-ink-2">Scenario-based proficiency training for electric distribution operations.</p>
-          <p className="mt-4 max-w-[58ch] text-[1.05rem] leading-relaxed text-ink-2">
-            GridOps Labs gives developing and experienced operators repeated practice working through restoration, abnormal conditions, conflicting information, loading, system configuration, and competing priorities.
+          <p className="mt-5 font-display text-[1.35rem] font-medium leading-snug text-ink-2">
+            Work through realistic distribution scenarios, compare field reports with simulated SCADA data, and see how your decisions change the outcome.
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
-            <Link href={CTA.explore.href} className="btn btn-primary">
+            <Link href={CTA.primary.href} className="btn btn-primary">
+              {CTA.primary.label}
+            </Link>
+            <Link href={CTA.explore.href} className="btn btn-ghost">
               {CTA.explore.label}
             </Link>
-            <Link href={CTA.secondary.href} className="btn btn-ghost">
-              {CTA.secondary.label}
-            </Link>
           </div>
+          <p className="mt-3 text-sm text-muted">Free · no account needed · fictional training grid.</p>
         </div>
         <HeroFeeder className="mt-10 sm:mt-12" />
       </section>
@@ -104,7 +104,7 @@ export function HomeView() {
         </ul>
         <div className="mt-10 flex flex-wrap gap-3">
           <Link href={CTA.explore.href} className="btn btn-ink">{CTA.explore.label}</Link>
-          <Link href="/labs/dl-001" className="btn btn-ghost">Try DL-001 — The Easy Tie</Link>
+          <Link href="/scenarios/dl-001-the-easy-tie" className="btn btn-ghost">Play The Easy Tie</Link>
         </div>
       </Section>
 
@@ -224,7 +224,7 @@ export function HomeView() {
             You can&apos;t schedule the next difficult operating condition. <span className="text-[var(--accent)]">You can practice for it.</span>
           </h2>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="#decision-lab" className="btn btn-primary">
+            <Link href={CTA.primary.href} className="btn btn-primary">
               {CTA.primary.label}
             </Link>
             <Link href={CTA.conversation.href} className="btn btn-desk">

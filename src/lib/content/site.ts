@@ -8,7 +8,7 @@ export const site = {
   disclaimer:
     "Summit Grid is a fictional training environment. GridOps Labs provides educational training content and does not replace employer operating procedures, qualification requirements, safety rules, or authorization to operate electrical systems.",
   nav: [
-    { href: "/decision-labs", label: "Decision Labs" },
+    { href: "/scenarios", label: "Scenarios" },
     { href: "/for-utilities", label: "For Utilities" },
     { href: "/challenge", label: "You're the Operator" },
     { href: "/white-papers", label: "White Papers" },
@@ -25,10 +25,10 @@ export const site = {
 };
 
 export const CTA = {
-  primary: { label: "Try a Lab", href: "/labs/dl-001" },
-  explore: { label: "Explore Decision Labs", href: "/decision-labs" },
+  primary: { label: "Play The Easy Tie", href: "/scenarios/dl-001-the-easy-tie" },
+  explore: { label: "Browse scenarios", href: "/scenarios" },
   secondary: { label: "For Utility Training Teams", href: "/for-utilities" },
-  tertiary: { label: "Join GridOps Field Test", href: "/decision-labs#field-test" },
+  tertiary: { label: "Join GridOps Field Test", href: "/scenarios#field-test" },
   pilot: { label: "Request a Pilot", href: "/contact?interest=Decision%20Lab%20Pilot" },
   conversation: { label: "Request a Conversation", href: "/contact" },
 };

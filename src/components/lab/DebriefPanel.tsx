@@ -9,7 +9,7 @@ export interface DebriefPanelProps {
   reasons: string[];
   reasonText?: string;
   result: string;
-  resultTone: "suitable" | "limited";
+  resultTone: "suitable" | "limited" | "blocked" | "deferred" | "stopped";
   timeToDecision: string;
   principle: string;
   principleDetail: string;
@@ -36,14 +36,14 @@ export function DebriefPanel(p: DebriefPanelProps) {
         <h3 id="your-decision" className="nameplate text-desk-muted">Your decision</h3>
         <dl className="mt-3 grid gap-px overflow-hidden rounded-[3px] border border-desk-rule bg-desk-rule text-sm">
           {[
-            ["Selected restoration path", p.selectedPath],
+            ["Decision recorded", p.selectedPath],
             ["Reason selected", p.reasons.join("; ") + (p.reasonText ? ` — “${p.reasonText}”` : "")],
             ["Result", p.result],
             ["Time to decision", p.timeToDecision],
           ].map(([k, v]) => (
             <div key={k} className="grid gap-1 bg-desk px-4 py-3 sm:grid-cols-[13rem_1fr] sm:gap-4">
               <dt className="text-desk-muted">{k}</dt>
-              <dd className="text-desk-ink" style={k === "Result" ? { color: p.resultTone === "limited" ? "var(--fault)" : "var(--live)" } : undefined}>
+              <dd className="text-desk-ink" style={k === "Result" ? { color: p.resultTone === "suitable" ? "var(--live)" : p.resultTone === "deferred" ? "var(--info)" : "var(--fault)" } : undefined}>
                 {v}
               </dd>
             </div>

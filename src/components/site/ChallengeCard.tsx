@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { Challenge } from "@/lib/content/challenges";
+import { getScenario } from "@/lib/scenarios";
 import { track } from "@/lib/analytics/tracker";
 
 export function ChallengeCard({ challenge, headingLevel = 3 }: { challenge: Challenge; headingLevel?: 2 | 3 }) {
@@ -50,7 +51,7 @@ export function ChallengeCard({ challenge, headingLevel = 3 }: { challenge: Chal
             {chosen && <p className="rise-in mt-4 text-[0.98rem] leading-relaxed text-desk-muted">{chosen.response}</p>}
           </div>
           <div className="mt-5">
-            <Link href={`/labs/${challenge.scenarioSlug}`} className="btn btn-primary">
+            <Link href={`/scenarios/${getScenario(challenge.scenarioSlug)?.metadata.slug ?? challenge.scenarioSlug}`} className="btn btn-primary">
               See the full scenario
             </Link>
           </div>

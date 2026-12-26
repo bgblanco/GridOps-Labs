@@ -45,7 +45,7 @@ export function WhitePaperView({ paper }: { paper: WhitePaper }) {
             <p className="nameplate text-[0.72rem] text-[var(--accent)]">Related Decision Lab</p>
             <p className="mt-2 font-display text-2xl font-semibold">{lab.metadata.id} — {lab.metadata.title}</p>
             <p className="mt-2 text-sm text-desk-muted">{lab.metadata.summary}</p>
-            <Link href={`/labs/${lab.metadata.slug}`} className="btn btn-primary mt-4">Play {lab.metadata.id}</Link>
+            <Link href={`/scenarios/${lab.metadata.slug}`} className="btn btn-primary mt-4">Play {lab.metadata.id}</Link>
           </aside>
         )}
       </article>

@@ -7,8 +7,8 @@ import { challenges } from "@/lib/content/challenges";
 export default function sitemap(): MetadataRoute.Sitemap {
   const base = site.url.replace(/\/$/, "");
   const paths = [
-    "/", "/decision-labs", "/for-utilities", "/challenge", "/white-papers", "/about", "/contact",
-    ...scenarios.map((s) => `/labs/${s.metadata.slug}`),
+    "/", "/scenarios", "/for-utilities", "/challenge", "/white-papers", "/about", "/contact",
+    ...scenarios.map((s) => `/scenarios/${s.metadata.slug}`),
     ...whitepapers.map((a) => `/white-papers/${a.slug}`),
     ...challenges.map((c) => `/challenge/${c.id}`),
   ];

@@ -21,8 +21,8 @@ export function ForUtilitiesView() {
         <Link href={CTA.conversation.href} className="btn btn-ink uppercase tracking-[0.06em]">
           {CTA.conversation.label}
         </Link>
-        <Link href="/labs/dl-001" className="btn btn-ghost">
-          Play DL-001 first
+        <Link href="/scenarios/dl-001-the-easy-tie" className="btn btn-ghost">
+          Play The Easy Tie first
         </Link>
       </div>
 

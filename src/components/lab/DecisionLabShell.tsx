@@ -1,13 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import type { Scenario } from "@/lib/scenario/schema";
+import Link from "next/link";
+import type { LabMode, Scenario } from "@/lib/scenario/schema";
 import {
+  activeFixture,
   buildReplay,
   canAdvance,
+  capacityTokens,
   competencyEvidence,
   createInitialState,
   currentPhase,
+  deriveCapacity,
+  fillTokens,
   formatSimClock,
   getConsequence,
   getDecisionPoint,
@@ -33,6 +38,7 @@ import { InformationCard } from "./InformationCard";
 import { FieldReportCard } from "./FieldReportCard";
 import { AlarmCard } from "./AlarmCard";
 import { DecisionPanel } from "./DecisionPanel";
+import { ChoicePanel, CapacityReadout, BlockedPreviewCard } from "./CaseDecision";
 import { ConsequencePanel } from "./ConsequencePanel";
 import { DebriefPanel } from "./DebriefPanel";
 import { ReplayTimeline } from "./ReplayTimeline";
@@ -142,17 +148,26 @@ export function DecisionLabShell({ scenario, headingLevel = 2 }: { scenario: Sce
   const hideFeeders = (scenario.topology.revealFeeders ?? [])
     .filter((r) => phaseIdx < scenario.phases.findIndex((p) => p.id === r.atPhase))
     .map((r) => r.feeder);
-  const decidePhase = scenario.phases.find((p) => p.type === "decide");
-  const dp = decidePhase && decidePhase.type === "decide" ? getDecisionPoint(scenario, decidePhase.decisionPointId) : undefined;
-  const chosenOption = dp?.options.find((o) => o.id === state.submitted?.optionId);
+  const allDecisionOptions = scenario.decisionPoints.flatMap((d) => d.options);
+  const allReasons = scenario.decisionPoints.flatMap((d) => d.reasons);
+  const chosenOption = allDecisionOptions.find((o) => o.id === state.submitted?.optionId);
   const selectable =
     phase.type === "isolate"
       ? scenario.topology.edges.filter((e) => e.kind !== "line" && !hideFeeders.includes(e.feeder)).map((e) => e.id).filter((id) => state.devices[id] !== "open" || !phase.requiredOpen.includes(id))
       : phase.type === "restore" && !canAdvance(scenario, state)
         ? phase.close
         : [];
-  const emphasized = phase.type === "decide" && state.draft.optionId ? [getDecisionPoint(scenario, phase.decisionPointId).options.find((o) => o.id === state.draft.optionId)!.deviceId] : [];
-  const highlightGroups = phase.type === "consequence" || phase.type === "debrief" ? (consequence?.highlightGroups ?? []) : phase.type === "decide" ? highlight : [];
+  const emphDevice = phase.type === "decide" && state.draft.optionId ? getDecisionPoint(scenario, phase.decisionPointId).options.find((o) => o.id === state.draft.optionId)?.deviceId : undefined;
+  const emphasized = emphDevice ? [emphDevice] : [];
+  const tokens = capacityTokens(scenario, state);
+  const highlightGroups =
+    phase.type === "consequence" || phase.type === "debrief"
+      ? consequence?.highlightGroups ?? []
+      : phase.type === "decide"
+        ? highlight
+        : phase.type === "plan" || phase.type === "followup" || phase.type === "handoff"
+          ? ["alt-path"]
+          : [];
 
   const feederStatus = preEvent
     ? { text: "Energized", tone: "live" as const }
@@ -269,9 +284,39 @@ export function DecisionLabShell({ scenario, headingLevel = 2 }: { scenario: Sce
             <p className="mt-5 text-sm text-desk-muted">
               {meta.estimatedMinutes[0]}–{meta.estimatedMinutes[1]} minutes · No account needed · Fictional system
             </p>
-            <button type="button" className="btn btn-primary mt-4" onClick={() => dispatch({ type: "START", now: now() })}>
+            {(meta.modes?.length ?? 0) > 0 && (
+              <fieldset className="mt-6">
+                <legend className="nameplate text-desk-muted">Choose how you want to practice</legend>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {([
+                    { id: "guided" as LabMode, title: "Guided", blurb: "Senior-operator hints, “Why?” explanations, immediate feedback, and a retry where you struggle." },
+                    { id: "independent" as LabMode, title: "Independent", blurb: "No answer cues. Interruptions and consequences. A critical unsupported choice can stop the attempt." },
+                  ])
+                    .filter((m) => (meta.modes ?? ["guided", "independent"]).includes(m.id))
+                    .map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        aria-pressed={state.mode === m.id}
+                        onClick={() => dispatch({ type: "SET_MODE", mode: m.id, now: now() })}
+                        className={`min-h-[44px] rounded-[3px] border p-3 text-left transition-colors ${state.mode === m.id ? "border-[var(--accent)] bg-desk-3" : "border-desk-rule bg-desk"}`}
+                      >
+                        <span className="block font-display text-base font-semibold text-desk-ink">{m.title}</span>
+                        <span className="mt-1 block text-sm leading-snug text-desk-muted">{m.blurb}</span>
+                      </button>
+                    ))}
+                </div>
+              </fieldset>
+            )}
+            <button
+              type="button"
+              className="btn btn-primary mt-4"
+              disabled={(meta.modes?.length ?? 0) > 0 && !state.mode}
+              onClick={() => dispatch({ type: "START", now: now() })}
+            >
               Take the desk
             </button>
+            {(meta.modes?.length ?? 0) > 0 && !state.mode && <p className="mt-2 text-sm text-desk-muted">Pick a mode to begin.</p>}
           </div>
         </div>
       )}
@@ -451,15 +496,103 @@ export function DecisionLabShell({ scenario, headingLevel = 2 }: { scenario: Sce
               />
             )}
 
+            {phase.type === "plan" && (() => {
+              const point = getDecisionPoint(scenario, phase.decisionPointId);
+              const fx = activeFixture(scenario, state);
+              const committed = Boolean(state.decisions[phase.decisionPointId]);
+              const blockedCons = state.blockedPreview ? getConsequence(scenario, state.blockedPreview.consequenceId) : undefined;
+              return (
+                <div className="grid gap-5">
+                  <div>
+                    <h3 className="font-display text-2xl font-semibold">{fillTokens(phase.prompt, tokens)}</h3>
+                    {point.context && <p className="mt-1 max-w-[62ch] text-sm text-desk-muted">{fillTokens(point.context, tokens)}</p>}
+                  </div>
+                  {fx && <CapacityReadout fixture={fx} derived={deriveCapacity(fx)} />}
+                  {blockedCons && <BlockedPreviewCard consequence={blockedCons} tokens={tokens} />}
+                  <ChoicePanel
+                    point={point}
+                    draft={state.draft}
+                    mode={state.mode}
+                    tokens={tokens}
+                    locked={committed}
+                    submitLabel="Record screen result"
+                    onChoose={(id) => dispatch({ type: "CHOOSE_OPTION", optionId: id, now: now() })}
+                    onReasons={(ids) => dispatch({ type: "SET_REASONS", reasonIds: ids, now: now() })}
+                    onText={(t) => dispatch({ type: "SET_TEXT", text: t })}
+                    onSubmit={() => dispatch({ type: "SUBMIT_DECISION", now: now() })}
+                  />
+                </div>
+              );
+            })()}
+
+            {phase.type === "followup" && (() => {
+              const point = getDecisionPoint(scenario, phase.decisionPointId);
+              return (
+                <div className="grid gap-5">
+                  <h3 className="font-display text-2xl font-semibold">{phase.prompt}</h3>
+                  <div className="grid gap-2">
+                    {phase.reportIds.map((rid) => {
+                      const r = scenario.reports.find((x) => x.id === rid);
+                      return r ? <FieldReportCard key={rid} report={r} /> : null;
+                    })}
+                  </div>
+                  <ChoicePanel
+                    point={point}
+                    draft={state.draft}
+                    mode={state.mode}
+                    tokens={tokens}
+                    submitLabel="Reply to the crew"
+                    onChoose={(id) => dispatch({ type: "CHOOSE_OPTION", optionId: id, now: now() })}
+                    onReasons={(ids) => dispatch({ type: "SET_REASONS", reasonIds: ids, now: now() })}
+                    onText={(t) => dispatch({ type: "SET_TEXT", text: t })}
+                    onSubmit={() => dispatch({ type: "SUBMIT_DECISION", now: now() })}
+                  />
+                </div>
+              );
+            })()}
+
+            {phase.type === "handoff" && (() => {
+              const point = getDecisionPoint(scenario, phase.decisionPointId);
+              return (
+                <div className="grid gap-5">
+                  <div>
+                    <h3 className="font-display text-2xl font-semibold">{phase.prompt}</h3>
+                    {point.context && <p className="mt-1 max-w-[62ch] text-sm text-desk-muted">{fillTokens(point.context, tokens)}</p>}
+                  </div>
+                  <ChoicePanel
+                    point={point}
+                    draft={state.draft}
+                    mode={state.mode}
+                    tokens={tokens}
+                    submitLabel="Record handoff"
+                    onChoose={(id) => dispatch({ type: "CHOOSE_OPTION", optionId: id, now: now() })}
+                    onReasons={(ids) => dispatch({ type: "SET_REASONS", reasonIds: ids, now: now() })}
+                    onText={(t) => dispatch({ type: "SET_TEXT", text: t })}
+                    onSubmit={() => dispatch({ type: "SUBMIT_DECISION", now: now() })}
+                  />
+                </div>
+              );
+            })()}
+
             {phase.type === "consequence" && consequence && <ConsequencePanel consequence={consequence} onContinue={advance} />}
 
             {phase.type === "debrief" && consequence && state.submitted && (
               <div className="grid gap-10">
+                {state.trainingStop && (
+                  <div className="rounded-[3px] border border-[var(--fault)] bg-desk p-4 sm:p-5" style={{ boxShadow: "inset 4px 0 0 var(--fault)" }} role="status">
+                    <p className="nameplate text-[var(--fault)]">Training stop · independent mode</p>
+                    <h3 className="mt-1 font-display text-2xl font-semibold text-desk-ink">{fillTokens(consequence.headline, tokens)}</h3>
+                    <div className="mt-3 grid gap-2 text-[0.98rem] leading-relaxed text-desk-ink">
+                      {consequence.explanation.map((p, i) => <p key={i}>{fillTokens(p, tokens)}</p>)}
+                    </div>
+                    <p className="mt-3 text-xs text-desk-muted">Nothing about a real system changed. Review the reasoning and run it again.</p>
+                  </div>
+                )}
                 <DebriefPanel
                   inspected={coverage.filter((c) => c.viewed)}
                   notInspected={coverage.filter((c) => !c.viewed)}
-                  selectedPath={`${chosenOption?.label} (${chosenOption?.deviceId})`}
-                  reasons={state.submitted.reasonIds.map((r) => dp?.reasons.find((x) => x.id === r)?.label ?? r)}
+                  selectedPath={fillTokens(chosenOption?.label ?? "—", tokens)}
+                  reasons={state.submitted.reasonIds.map((r) => allReasons.find((x) => x.id === r)?.label ?? r)}
                   reasonText={state.submitted.text || undefined}
                   result={consequence.resultLabel}
                   resultTone={consequence.outcome}
@@ -471,6 +604,20 @@ export function DecisionLabShell({ scenario, headingLevel = 2 }: { scenario: Sce
                   savedAnswer={state.debriefAnswer}
                   onAnswer={(text) => dispatch({ type: "ANSWER_DEBRIEF", text, now: now() })}
                 />
+
+                {scenario.debrief.drill?.length ? (
+                  <section aria-labelledby="drill-h">
+                    <h3 id="drill-h" className="nameplate text-desk-muted">Targeted drill</h3>
+                    <ol className="mt-3 grid gap-2">
+                      {scenario.debrief.drill.map((d, i) => (
+                        <li key={i} className="flex items-baseline gap-3 rounded-[3px] border border-desk-rule bg-desk px-4 py-2.5 text-sm leading-relaxed text-desk-ink">
+                          <span className="mono flex-none text-desk-muted">{String(i + 1).padStart(2, "0")}</span>
+                          <span>{fillTokens(d, tokens)}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  </section>
+                ) : null}
 
                 <section aria-labelledby="replay-h">
                   <h3 id="replay-h" className="nameplate text-desk-muted">Replay</h3>
@@ -486,9 +633,10 @@ export function DecisionLabShell({ scenario, headingLevel = 2 }: { scenario: Sce
                 </section>
 
                 <div className="flex flex-wrap gap-3">
-                  <button type="button" className="btn btn-desk" onClick={reset}>
-                    Run it again
+                  <button type="button" className="btn btn-primary" onClick={reset}>
+                    Run it again — new data variant
                   </button>
+                  <Link href="/scenarios" className="btn btn-desk">Back to scenarios</Link>
                 </div>
 
                 <section aria-labelledby="fb-h" className="rounded-[3px] border border-desk-rule bg-desk p-4 sm:p-6">

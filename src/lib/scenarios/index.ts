@@ -4,8 +4,11 @@ import { dl001 } from "./dl-001";
 /** Playable scenarios. Add DL-002+ here once authored. */
 export const scenarios: Scenario[] = [dl001];
 
-export const getScenario = (slug: string): Scenario | undefined =>
-  scenarios.find((s) => s.metadata.slug === slug.toLowerCase());
+/** Resolve a scenario by its canonical slug or by its short id (e.g. "dl-001"). */
+export const getScenario = (slug: string): Scenario | undefined => {
+  const q = slug.toLowerCase();
+  return scenarios.find((s) => s.metadata.slug === q || s.metadata.id.toLowerCase() === q);
+};
 
 /**
  * Scenario concepts in development. These are shown on /decision-labs as
