@@ -74,6 +74,7 @@ export function DecisionLabShell({ scenario, headingLevel = 2 }: { scenario: Sce
   const [mapOpen, setMapOpen] = useState(true);
   const [expanded, setExpanded] = useState(false);
   const [zoom, setZoom] = useState(1);
+  const [hoverInfoId, setHoverInfoId] = useState<string | undefined>();
   const [beforeSnapshot, setBeforeSnapshot] = useState<GridSnapshot | null>(null);
   const phase = currentPhase(scenario, state);
   const view = liveSystemView(scenario, state);
@@ -160,8 +161,12 @@ export function DecisionLabShell({ scenario, headingLevel = 2 }: { scenario: Sce
         ? phase.close
         : [];
   const emphDevice = phase.type === "decide" && state.draft.optionId ? getDecisionPoint(scenario, phase.decisionPointId).options.find((o) => o.id === state.draft.optionId)?.deviceId : undefined;
-  const emphasized = emphDevice ? [emphDevice] : [];
   const tokens = capacityTokens(scenario, state);
+  // Assess step: light the circuit element the hovered/opened evidence card points at,
+  // falling back to the most recently opened card so the focus persists on touch.
+  const activeInfoId = phase.type === "review" ? hoverInfoId ?? state.viewedInfo[state.viewedInfo.length - 1] : undefined;
+  const reviewHl = activeInfoId ? scenario.information.find((i) => i.id === activeInfoId)?.highlight : undefined;
+  const emphasized = phase.type === "review" ? reviewHl?.devices ?? [] : emphDevice ? [emphDevice] : [];
   // In a decision phase, light the circuit the selected option concerns so the
   // learner's eye goes to the section under discussion.
   const activeDecisionPoint =
@@ -191,9 +196,11 @@ export function DecisionLabShell({ scenario, headingLevel = 2 }: { scenario: Sce
       ? consequence?.highlightGroups ?? []
       : phase.type === "decide"
         ? highlight
-        : phase.type === "plan" || phase.type === "followup" || phase.type === "handoff"
-          ? ["alt-path"]
-          : [];
+        : phase.type === "review"
+          ? reviewHl?.highlightGroup ? [reviewHl.highlightGroup] : []
+          : phase.type === "plan" || phase.type === "followup" || phase.type === "handoff"
+            ? ["alt-path"]
+            : [];
 
   const feederStatus = preEvent
     ? { text: "Energized", tone: "live" as const }
@@ -232,7 +239,7 @@ export function DecisionLabShell({ scenario, headingLevel = 2 }: { scenario: Sce
     emphasized,
     changedDeviceIds: changedIds,
     highlightGroups,
-    pathGroup: phase.type === "decide" ? inspectPath : selectedOptionPath,
+    pathGroup: phase.type === "review" ? reviewHl?.pathGroup : phase.type === "decide" ? inspectPath : selectedOptionPath,
     onSelectDevice,
     hideFeeders,
     title: `${env.grid} one-line, ${env.primaryFeeder}. ${view.customersInterrupted.toLocaleString("en-US")} customers interrupted.`,
@@ -445,7 +452,7 @@ export function DecisionLabShell({ scenario, headingLevel = 2 }: { scenario: Sce
                 <div className="grid gap-2 md:grid-cols-2">
                   {phase.infoIds.map((id) => {
                     const item = scenario.information.find((i) => i.id === id)!;
-                    return <InformationCard key={id} item={item} open={state.viewedInfo.includes(id)} tokens={tokens} onOpen={(infoId) => dispatch({ type: "VIEW_INFO", infoId, now: now() })} />;
+                    return <InformationCard key={id} item={item} open={state.viewedInfo.includes(id)} tokens={tokens} onFocusItem={setHoverInfoId} onOpen={(infoId) => dispatch({ type: "VIEW_INFO", infoId, now: now() })} />;
                   })}
                 </div>
                 <details className="rounded-[3px] border border-desk-rule bg-desk px-4 py-3 text-sm">

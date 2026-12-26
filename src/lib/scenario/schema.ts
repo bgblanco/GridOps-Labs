@@ -179,6 +179,12 @@ export interface InformationItem {
   value?: string;
   /** When this fact was observed/reported, "HH:MM". Shown so provenance includes time. */
   at?: string;
+  /**
+   * What this fact points at on the one-line. When the learner hovers or opens the
+   * card during assessment, these elements light up so they can see where they're
+   * focusing. Any combination: specific devices, a highlight group, or a path.
+   */
+  highlight?: { devices?: string[]; highlightGroup?: string; pathGroup?: string };
   validation?: SmeValidation;
 }
 

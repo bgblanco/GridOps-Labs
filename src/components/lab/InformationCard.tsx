@@ -3,12 +3,31 @@ import { fillTokens } from "@/lib/scenario/engine";
 import { InfoQualityChip } from "./InfoQuality";
 
 /** An information category the learner can open. Tracks nothing itself. */
-export function InformationCard({ item, open, onOpen, tokens }: { item: InformationItem; open: boolean; onOpen: (id: string) => void; tokens?: Record<string, string> }) {
+export function InformationCard({
+  item,
+  open,
+  onOpen,
+  tokens,
+  onFocusItem,
+}: {
+  item: InformationItem;
+  open: boolean;
+  onOpen: (id: string) => void;
+  tokens?: Record<string, string>;
+  /** Fired on hover/focus so the one-line can light the element this fact points at. */
+  onFocusItem?: (id: string | undefined) => void;
+}) {
   return (
-    <div className={`border ${open ? "border-desk-muted bg-desk-3" : "border-desk-rule bg-desk"} rounded-[3px] transition-colors`}>
+    <div
+      className={`border ${open ? "border-desk-muted bg-desk-3" : "border-desk-rule bg-desk"} rounded-[3px] transition-colors`}
+      onMouseEnter={() => onFocusItem?.(item.id)}
+      onMouseLeave={() => onFocusItem?.(undefined)}
+    >
       <button
         type="button"
         onClick={() => onOpen(item.id)}
+        onFocus={() => onFocusItem?.(item.id)}
+        onBlur={() => onFocusItem?.(undefined)}
         aria-expanded={open}
         className="flex min-h-[52px] w-full items-center justify-between gap-3 px-4 py-3 text-left"
       >
