@@ -9,6 +9,7 @@ export const site = {
     "Summit Grid is a fictional training environment. GridOps Labs provides educational training content and does not replace employer operating procedures, qualification requirements, safety rules, or authorization to operate electrical systems.",
   nav: [
     { href: "/scenarios", label: "Scenarios" },
+    { href: "/learn", label: "Grid 101" },
     { href: "/for-utilities", label: "For Utilities" },
     { href: "/challenge", label: "You're the Operator" },
     { href: "/white-papers", label: "White Papers" },

@@ -119,7 +119,7 @@ export function ChoicePanel({ point, draft, mode, tokens, locked, submitLabel = 
   );
 }
 
-/** The abstract-units capacity readout. Numbers come from the active fixture. */
+/** The capacity readout (fictional amps). Numbers come from the active fixture. */
 export function CapacityReadout({ fixture, derived }: { fixture: CapacityFixture; derived: CapacityDerived }) {
   const Cell = ({ k, v, tone, note }: { k: string; v: string; tone?: string; note?: string }) => (
     <div className="bg-desk p-3">
@@ -130,23 +130,23 @@ export function CapacityReadout({ fixture, derived }: { fixture: CapacityFixture
   );
   const u = fixture.units;
   return (
-    <section aria-label="Capacity screen (abstract model units)" className="overflow-hidden rounded-[3px] border border-desk-rule">
+    <section aria-label="Capacity screen — fictional amps" className="overflow-hidden rounded-[3px] border border-desk-rule">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-desk-rule bg-desk px-4 py-2">
-        <span className="nameplate text-[0.7rem] text-[var(--info)]">Capacity screen · abstract {u}</span>
-        <span className="text-[0.72rem] text-desk-muted">Model values, not field ratings</span>
+        <span className="nameplate text-[0.7rem] text-[var(--info)]">Capacity screen · current ({u})</span>
+        <span className="text-[0.72rem] text-desk-muted">Fictional training values, not field ratings</span>
       </header>
       <dl className="grid grid-cols-2 gap-px bg-desk-rule sm:grid-cols-4">
-        <Cell k="Modeled path limit" v={`${fixture.pathLimit}`} />
-        <Cell k="Existing demand" v={`${fixture.existingDemand}`} note="already on the path" />
-        <Cell k="Room at the tie point" v={`${fixture.tieRoom}`} tone="var(--info)" note="the incomplete signal" />
-        <Cell k="Requested block" v={`${fixture.requestBlock}`} />
+        <Cell k="Modeled path limit" v={`${fixture.pathLimit} ${u}`} />
+        <Cell k="Existing demand" v={`${fixture.existingDemand} ${u}`} note="already on the path" />
+        <Cell k="Room at the tie point" v={`${fixture.tieRoom} ${u}`} tone="var(--info)" note="the incomplete signal" />
+        <Cell k="Requested block" v={`${fixture.requestBlock} ${u}`} />
       </dl>
       <div className="grid grid-cols-2 gap-px border-t border-desk-rule bg-desk-rule">
-        <Cell k="Complete-path headroom" v={`${derived.pathHeadroom}`} tone="var(--accent)" note={`limit ${fixture.pathLimit} − demand ${fixture.existingDemand}`} />
-        <Cell k="Request vs. headroom" v={`${fixture.requestBlock} vs ${derived.pathHeadroom}`} note="which number is the real limit?" />
+        <Cell k="Complete-path headroom" v={`${derived.pathHeadroom} ${u}`} tone="var(--accent)" note={`limit ${fixture.pathLimit} − demand ${fixture.existingDemand}`} />
+        <Cell k="Request vs. headroom" v={`${fixture.requestBlock} vs ${derived.pathHeadroom} ${u}`} note="which number is the real limit?" />
       </div>
       <p className="border-t border-desk-rule bg-desk px-4 py-2 text-xs leading-relaxed text-desk-muted">
-        The tie point shows {fixture.tieRoom} {u} of room — more than the {fixture.requestBlock} requested. Capacity is a property of the <strong className="text-desk-ink">whole path</strong>, where only {derived.pathHeadroom} {u} of headroom exist. Screening nothing operates in the field.
+        The tie point shows {fixture.tieRoom} {u} of room — more than the {fixture.requestBlock} {u} requested. Capacity is a property of the <strong className="text-desk-ink">whole path</strong>, where only {derived.pathHeadroom} {u} of headroom exist. Screening nothing operates in the field.
       </p>
     </section>
   );

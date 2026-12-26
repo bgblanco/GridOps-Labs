@@ -5,8 +5,8 @@ import { sme, type Scenario } from "../scenario/schema";
  *
  * EVERYTHING in this file is a FICTIONAL TRAINING VALUE for the fictional
  * Summit Grid. Device ids, feeder numbers, substation names, customer counts
- * and the abstract capacity model are illustrative and are not taken from any
- * real utility. The capacity screen uses ABSTRACT LOAD UNITS for a simplified
+ * and the capacity model are illustrative and are not taken from any
+ * real utility. The capacity screen uses FICTIONAL AMPS (A) for a simplified
  * planning exercise — they are model values, not field ratings or amps.
  *
  * Training objective: recognize that an apparent connection (a tie that
@@ -54,7 +54,7 @@ export const dl001: Scenario = {
     fictional: true,
     primaryFeeder: "Feeder 120",
     disclaimer:
-      "Fictional training simulation. Follow your utility's approved procedures. Summit Grid is a fictional training environment; GridOps Labs provides educational training content and does not replace employer operating procedures, qualification requirements, safety rules, or authorization to operate electrical systems. The capacity screen uses abstract model units, not field ratings.",
+      "Fictional training simulation. Follow your utility's approved procedures. Summit Grid is a fictional training environment; GridOps Labs provides educational training content and does not replace employer operating procedures, qualification requirements, safety rules, or authorization to operate electrical systems. The capacity screen uses fictional amps (A) for a simplified exercise — illustrative training values, not real field ratings.",
     heroImage: "/summit-grid-hero.jpg",
     heroImageAlt:
       "Summit Electric distribution system at night in a storm: Feeder 120 is in CB-120 lockout, a normally-open tie reaches alternate source Feeder 121 — the tie is available, but is the whole path?",
@@ -119,7 +119,7 @@ export const dl001: Scenario = {
       {
         id: "base",
         label: "Base data — winter-evening load",
-        units: "load units",
+        units: "A",
         pathLimit: 100,
         existingDemand: 72,
         requestBlock: 36,
@@ -129,7 +129,7 @@ export const dl001: Scenario = {
       {
         id: "lighter",
         label: "Replay variant — lighter overnight load",
-        units: "load units",
+        units: "A",
         pathLimit: 100,
         existingDemand: 58,
         requestBlock: 36,
@@ -169,7 +169,7 @@ export const dl001: Scenario = {
       value: "{existingDemand} {units}",
       at: "02:40",
       highlight: { pathGroup: "path-A" },
-      body: "Modeled demand already on the complete Feeder 121 path before any transfer, in abstract load units. This is the number the tie point alone does not show you.",
+      body: "Modeled current already on the complete Feeder 121 path before any transfer, in amps. This is the number the tie point alone does not show you.",
       validation: sme("DL001-DEMAND", "Abstract modeled demand on the alternate path (72 base / 58 variant). Illustrative model value."),
     },
     {
@@ -180,7 +180,7 @@ export const dl001: Scenario = {
       value: "{pathLimit} {units}",
       at: "02:40",
       highlight: { pathGroup: "path-A" },
-      body: "The modeled limit of the complete alternate path end to end, in abstract load units. It is a property of the whole path, not of the tie point.",
+      body: "The modeled current limit of the complete alternate path end to end, in amps. It is a property of the whole path, not of the tie point.",
       validation: sme("DL001-LIMIT", "Abstract modeled path limit of 100 units. Illustrative, not a field rating."),
     },
     {
@@ -325,9 +325,9 @@ export const dl001: Scenario = {
     {
       id: "dp-capacity",
       kind: "capacity",
-      prompt: "You have the modeled numbers for the Feeder 121 path. How do you proceed with the {requestBlock}-unit block?",
+      prompt: "You have the modeled numbers for the Feeder 121 path. How do you proceed with the {requestBlock}-amp block?",
       context:
-        "Abstract load units — a simplified planning model, not field ratings. The tie point shows room; the complete-path headroom is what the transfer actually has to fit inside. Nothing operates in the field from this screen.",
+        "Fictional amps (A) — a simplified capacity-planning model, not real field ratings. The tie point shows room; the complete-path headroom is what the transfer actually has to fit inside. Nothing operates in the field from this screen.",
       reasonPrompt: "What's your reasoning?",
       allowFreeText: true,
       reasons: [
@@ -341,9 +341,9 @@ export const dl001: Scenario = {
       options: [
         {
           id: "opt-full",
-          label: "Screen the full {requestBlock}-unit block across the tie",
+          label: "Screen the full {requestBlock}-amp block across the tie",
           summary: "Propose transferring the whole requested block through Feeder 121.",
-          cues: ["The tie point shows {tieRoom} units of room — more than the {requestBlock} requested", "One close would pick up the whole load side"],
+          cues: ["The tie point shows {tieRoom} A of room — more than the {requestBlock} A requested", "One close would pick up the whole load side"],
           inspection: [],
           pathGroup: "path-A",
           proposal: "full",
@@ -506,16 +506,16 @@ export const dl001: Scenario = {
       outcome: "blocked",
       affectedElement: "Feeder 121 alternate path",
       resultLabel: "Full block blocked — path headroom exceeded",
-      headline: "The model won't pass the full {requestBlock}-unit block. Nothing was committed.",
+      headline: "The model won't pass the full {requestBlock}-amp block. Nothing was committed.",
       sequence: [
-        "You proposed transferring the full {requestBlock}-unit block across the tie.",
+        "You proposed transferring the full {requestBlock}-amp block across the tie.",
         "The screen checks the complete Feeder 121 path, not just the tie point.",
         "Modeled path headroom is {pathHeadroom}; the full request exceeds it by {exceedsBy}.",
       ],
       alarms: [{ id: "al-blocked", quality: "INDICATED", severity: "limit", text: "ALT PATH (F121) EST {existingDemand}+{requestBlock} OVER {pathLimit} LIMIT BY {exceedsBy}" }],
       explanation: [
         "The tie point alone looked like it had room ({tieRoom} available, more than the {requestBlock} requested). That's the easy, incomplete read — and the whole point of this scenario.",
-        "Capacity belongs to the whole path. With {existingDemand} already on Feeder 121 and a modeled limit of {pathLimit}, only {pathHeadroom} units of headroom exist — {exceedsBy} short of the full request.",
+        "Capacity belongs to the whole path. With {existingDemand} A already on Feeder 121 and a modeled limit of {pathLimit} A, only {pathHeadroom} A of headroom exist — {exceedsBy} A short of the full request.",
         "Nothing was committed. This is a planning screen, not a field action: the tie is still open and the outage is unchanged. Adjust the plan and continue.",
       ],
       highlightGroups: ["alt-path"],
@@ -526,15 +526,15 @@ export const dl001: Scenario = {
       id: "cons-full-ok",
       outcome: "suitable",
       resultLabel: "Full block screens within the modeled limit",
-      headline: "On this data, the full {requestBlock}-unit block fits.",
+      headline: "On this data, the full {requestBlock}-amp block fits.",
       sequence: [
-        "You screened the full {requestBlock}-unit block against the complete path.",
+        "You screened the full {requestBlock}-amp block against the complete path.",
         "Existing demand is {existingDemand} of a modeled {pathLimit}.",
-        "Path headroom is {pathHeadroom}; after the block, {remaining} units remain.",
+        "Path headroom is {pathHeadroom} A; after the block, {remaining} A remain.",
       ],
       alarms: [],
       explanation: [
-        "Here the complete-path headroom ({pathHeadroom}) is larger than the request ({requestBlock}), so the screen passes with {remaining} units to spare.",
+        "Here the complete-path headroom ({pathHeadroom} A) is larger than the request ({requestBlock} A), so the screen passes with {remaining} A to spare.",
         "This is exactly why 'always defer' is the wrong habit. Same tie, same request — a lighter load picture, and the answer changes. The numbers decide, not a reflex.",
         "This is still a planning conclusion. Field authorization, a switching order, and your utility's procedures are separate steps.",
       ],
@@ -554,7 +554,7 @@ export const dl001: Scenario = {
       alarms: [],
       explanation: [
         "Deferring means restoring what the complete path can carry and documenting the remainder — rather than forcing the whole block across one tie.",
-        "Whether it was the right call depends on the numbers you screened. On this run the modeled path headroom was {pathHeadroom} against a {requestBlock}-unit request. If headroom was short of the request, deferring was sound; if it had room, deferring was more cautious than the data required.",
+        "Whether it was the right call depends on the numbers you screened. On this run the modeled path headroom was {pathHeadroom} A against a {requestBlock} A request. If headroom was short of the request, deferring was sound; if it had room, deferring was more cautious than the data required.",
         "Deferring is a planning conclusion, not a field action.",
       ],
       customersRestored: 0,
@@ -716,13 +716,13 @@ export const dl001: Scenario = {
     reflectionPrompt: "What would you confirm about the complete alternate path — not just the tie point — before proposing a transfer on a real system?",
     scopeNotes: [
       "'Available' here means the tie is normally-open and connectable and a crew is in position. 'Suitable' means the complete alternate path can carry the transfer within its modeled limit. This lab trains the gap between the two.",
-      "The capacity screen uses abstract model units for a simplified planning exercise. It is not amps, not a field rating, and does not model voltage, cold-load pickup, protection, or splitting load across more than one path.",
+      "The capacity screen uses fictional amps for a simplified planning exercise — illustrative training values, not real field ratings. It does not model voltage, cold-load pickup, protection, or splitting load across more than one path.",
       "Nothing in this lab authorizes a field operation. Follow your utility's procedures, switching orders, and authorization requirements.",
     ],
     drill: [
-      "Given a tie with 50 units of room, 72 already on the path, and a 100-unit limit — how large a block fits? (Answer: 28.)",
+      "Given a tie with 50 A of room, 72 A already on the path, and a 100 A limit — how large a block fits? (Answer: 28 A.)",
       "A crew radios that they're standing by at a tie. What does that establish about the path's capacity? (Nothing.)",
-      "Run the replay: the load picture is lighter. Does the same 36-unit block still need to be deferred?",
+      "Run the replay: the load picture is lighter. Does the same 36 A block still need to be deferred?",
     ],
     inspectableLabels: {
       "info-breaker": "Reported breaker state",
