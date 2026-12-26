@@ -160,6 +160,17 @@ export function DecisionLabShell({ scenario, headingLevel = 2 }: { scenario: Sce
   const emphDevice = phase.type === "decide" && state.draft.optionId ? getDecisionPoint(scenario, phase.decisionPointId).options.find((o) => o.id === state.draft.optionId)?.deviceId : undefined;
   const emphasized = emphDevice ? [emphDevice] : [];
   const tokens = capacityTokens(scenario, state);
+  // In a decision phase, light the circuit the selected option concerns so the
+  // learner's eye goes to the section under discussion.
+  const activeDecisionPoint =
+    phase.type === "plan" || phase.type === "followup" || phase.type === "handoff"
+      ? getDecisionPoint(scenario, phase.decisionPointId)
+      : undefined;
+  const selectedOptionPath = activeDecisionPoint?.options.find((o) => o.id === state.draft.optionId)?.pathGroup;
+  // When a selection lights a circuit, make sure the map is visible (mobile collapses it).
+  useEffect(() => {
+    if (selectedOptionPath) setMapOpen(true);
+  }, [selectedOptionPath]);
   const highlightGroups =
     phase.type === "consequence" || phase.type === "debrief"
       ? consequence?.highlightGroups ?? []
@@ -208,7 +219,7 @@ export function DecisionLabShell({ scenario, headingLevel = 2 }: { scenario: Sce
         emphasized={emphasized}
         changedDeviceIds={changedIds}
         highlightGroups={highlightGroups}
-        pathGroup={phase.type === "decide" ? inspectPath : undefined}
+        pathGroup={phase.type === "decide" ? inspectPath : selectedOptionPath}
         onSelectDevice={onSelectDevice}
         hideFeeders={hideFeeders}
         title={`${env.grid} one-line, ${env.primaryFeeder}. ${view.customersInterrupted.toLocaleString("en-US")} customers interrupted.`}
