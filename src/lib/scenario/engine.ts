@@ -1,9 +1,13 @@
 import type {
+  CapacityDerived,
+  CapacityFixture,
   Consequence,
+  DecisionEffect,
   DecisionOption,
   DecisionPoint,
   DeviceState,
   EvidencePredicate,
+  LabMode,
   LogType,
   Phase,
   Scenario,
@@ -38,8 +42,24 @@ export interface DecisionDraft {
   text: string;
 }
 
+export interface CommittedDecision {
+  decisionPointId: string;
+  optionId: string;
+  reasonIds: string[];
+  text: string;
+  effect: DecisionEffect;
+  consequenceId: string;
+  at: number;
+  timeToDecisionMs: number;
+}
+
 export interface LabState {
   scenarioId: string;
+  /** How many times this session has been (re)started; rotates capacity variants. */
+  runCount: number;
+  /** Active capacity fixture id for this run (when the scenario has planning). */
+  fixtureId?: string;
+  mode?: LabMode;
   phaseIndex: number;
   started: boolean;
   devices: Record<string, DeviceState>;
@@ -50,7 +70,19 @@ export interface LabState {
   isolation: { opened: string[]; attempts: string[]; notes: string[] };
   draft: DecisionDraft;
   changedDecisionCount: number;
+  /** Committed decisions, keyed by decision point id. */
+  decisions: Record<string, CommittedDecision>;
+  /** Legacy single-decision pointer (the primary/first committed decision). */
   submitted?: { optionId: string; reasonIds: string[]; text: string; at: number; timeToDecisionMs: number };
+  /** A non-committing blocked preview currently shown. Committed state is unchanged. */
+  blockedPreview?: { decisionPointId: string; consequenceId: string; optionId: string };
+  sawBlockedPreview: boolean;
+  /** Learner asked for more information at least once (a non-penalized pause). */
+  infoRequested: boolean;
+  /** Guided in-place corrections (retries after a flawed or blocked choice). */
+  corrections: number;
+  /** Simulated training stop (independent mode). Terminal. */
+  trainingStop?: { decisionPointId: string; consequenceId: string; optionId: string; reason: string };
   consequenceId?: string;
   debriefAnswer?: string;
   completed: boolean;
@@ -64,6 +96,7 @@ export interface LabState {
 
 export type LabAction =
   | { type: "START"; now: number }
+  | { type: "SET_MODE"; mode: LabMode; now: number }
   | { type: "NEXT"; now: number }
   | { type: "BACK"; now: number }
   | { type: "VIEW_INFO"; infoId: string; now: number }
@@ -78,9 +111,14 @@ export type LabAction =
   | { type: "COMPLETE"; now: number }
   | { type: "RESET" };
 
-export function createInitialState(scenario: Scenario): LabState {
+export function createInitialState(scenario: Scenario, runCount = 0): LabState {
+  const variants = scenario.planning?.variants ?? [];
+  const fixtureId = variants.length ? variants[runCount % variants.length].id : undefined;
   return {
     scenarioId: scenario.metadata.id,
+    runCount,
+    fixtureId,
+    mode: undefined,
     phaseIndex: 0,
     started: false,
     devices: { ...scenario.initialState.devices },
@@ -90,10 +128,78 @@ export function createInitialState(scenario: Scenario): LabState {
     isolation: { opened: [], attempts: [], notes: [] },
     draft: { reasonIds: [], text: "" },
     changedDecisionCount: 0,
+    decisions: {},
+    sawBlockedPreview: false,
+    infoRequested: false,
+    corrections: 0,
     completed: false,
     sim: 0,
     log: [],
   };
+}
+
+// ---------------------------------------------------------------------------
+// Capacity planning (abstract units)
+// ---------------------------------------------------------------------------
+
+export const activeFixture = (scenario: Scenario, state: LabState): CapacityFixture | undefined =>
+  scenario.planning?.variants.find((v) => v.id === state.fixtureId) ?? scenario.planning?.variants[0];
+
+/** Derive headroom / fit / shortfall from a fixture. Single source of truth. */
+export function deriveCapacity(f: CapacityFixture): CapacityDerived {
+  const pathHeadroom = f.pathLimit - f.existingDemand;
+  const fits = f.requestBlock <= pathHeadroom;
+  return {
+    pathHeadroom,
+    fits,
+    exceedsBy: fits ? 0 : f.requestBlock - pathHeadroom,
+    remaining: fits ? pathHeadroom - f.requestBlock : 0,
+    tieLooksAvailable: f.requestBlock <= f.tieRoom,
+  };
+}
+
+/** Resolve an option's effect, picking capacity effects from the active fixture. */
+export function resolveEffect(scenario: Scenario, state: LabState, option: DecisionOption): DecisionEffect {
+  if (option.proposal === "full") {
+    const f = activeFixture(scenario, state);
+    return f && deriveCapacity(f).fits ? "commit" : "blocked-preview";
+  }
+  if (option.proposal === "defer") return "defer";
+  return option.effect ?? "commit";
+}
+
+/**
+ * Token map for the active fixture. Every displayed capacity number resolves
+ * from here, so info cards, the capacity screen, consequences, and the debrief
+ * can never disagree. Tokens: {existingDemand} {pathLimit} {requestBlock}
+ * {tieRoom} {units} {pathHeadroom} {exceedsBy} {remaining}.
+ */
+export function capacityTokens(scenario: Scenario, state: LabState): Record<string, string> | undefined {
+  const f = activeFixture(scenario, state);
+  if (!f) return undefined;
+  const d = deriveCapacity(f);
+  return {
+    existingDemand: String(f.existingDemand),
+    pathLimit: String(f.pathLimit),
+    requestBlock: String(f.requestBlock),
+    tieRoom: String(f.tieRoom),
+    units: f.units,
+    pathHeadroom: String(d.pathHeadroom),
+    exceedsBy: String(d.exceedsBy),
+    remaining: String(d.remaining),
+  };
+}
+
+export function fillTokens(text: string, tokens?: Record<string, string>): string {
+  if (!tokens) return text;
+  return text.replace(/\{(\w+)\}/g, (m, k: string) => tokens[k] ?? m);
+}
+
+/** The decision point id for a decision phase (decide / plan / followup / handoff). */
+export function decisionPointIdOf(phase: Phase): string | undefined {
+  return phase.type === "decide" || phase.type === "plan" || phase.type === "followup" || phase.type === "handoff"
+    ? phase.decisionPointId
+    : undefined;
 }
 
 export const currentPhase = (scenario: Scenario, state: LabState): Phase =>
@@ -143,11 +249,30 @@ function enterPhase(scenario: Scenario, state: LabState, index: number, now: num
       lane: "info",
     });
   }
-  if (phase.type === "decide" && !next.decisionPhaseEnteredAt) {
+  if (phase.type === "followup") {
+    // Deliver the interruption(s): the crew follow-up and a competing routine message.
+    for (const rid of phase.reportIds) {
+      const report = scenario.reports.find((r) => r.id === rid);
+      next = log(scenario, next, {
+        type: "fieldReportReceived",
+        ref: rid,
+        detail: report ? `${report.from}: "${report.message}"` : undefined,
+        at: now,
+        lane: "info",
+      });
+    }
+  }
+  if (decisionPointIdOf(phase)) {
+    // New decision phase: reset the per-decision draft and timer.
     next.decisionPhaseEnteredAt = now;
+    next.draft = { reasonIds: [], text: "" };
+    next.blockedPreview = undefined;
   }
   return next;
 }
+
+/** Index of the (first) debrief phase, for training-stop jumps. */
+const debriefIndex = (scenario: Scenario) => scenario.phases.findIndex((p) => p.type === "debrief");
 
 /** Can the learner move forward from the current phase? */
 export function canAdvance(scenario: Scenario, state: LabState): boolean {
@@ -164,7 +289,12 @@ export function canAdvance(scenario: Scenario, state: LabState): boolean {
     case "restore":
       return phase.close.every((id) => state.devices[id] === "closed");
     case "decide":
-      return Boolean(state.submitted);
+    case "plan":
+    case "followup":
+    case "handoff":
+      // A decision phase advances once a decision has been committed for it.
+      // Blocked previews and request-info pauses do not commit, so the learner stays.
+      return Boolean(state.decisions[phase.decisionPointId]);
     case "consequence":
       return Boolean(state.consequenceId);
     case "debrief":
@@ -177,17 +307,26 @@ export function labReducer(scenario: Scenario, state: LabState, action: LabActio
 
   switch (action.type) {
     case "RESET":
-      return createInitialState(scenario);
+      // Replay rotates to the next capacity variant so "always defer" fails.
+      return createInitialState(scenario, state.runCount + 1);
+
+    case "SET_MODE": {
+      if (state.started) return state;
+      return { ...state, mode: action.mode };
+    }
 
     case "START": {
       if (state.started) return state;
-      let next: LabState = { ...state, started: true, startedAt: action.now };
+      // Default to independent if the learner never picked a mode.
+      const mode = state.mode ?? "independent";
+      let next: LabState = { ...state, started: true, mode, startedAt: action.now };
       next = log(scenario, next, {
         type: "scenarioStarted",
         detail: scenario.phases[0].type === "event" ? scenario.phases[0].headline : scenario.metadata.title,
         at: action.now,
         lane: "system",
       });
+      next = log(scenario, next, { type: "modeSelected", ref: mode, detail: mode === "guided" ? "Guided" : "Independent", at: action.now, lane: "system" });
       return next;
     }
 
@@ -297,15 +436,19 @@ export function labReducer(scenario: Scenario, state: LabState, action: LabActio
     }
 
     case "CHOOSE_OPTION": {
-      if (phase.type !== "decide" || state.submitted) return state;
+      const dpId = decisionPointIdOf(phase);
+      if (!dpId || state.decisions[dpId]) return state;
       if (state.draft.optionId === action.optionId) return state;
       const option = allOptions(scenario).find((o) => o.id === action.optionId);
       if (!option) return state;
       const changed = Boolean(state.draft.optionId);
+      // Re-choosing clears any blocked preview / notice from the prior proposal (guided retry).
       let next: LabState = {
         ...state,
         draft: { ...state.draft, optionId: action.optionId },
         changedDecisionCount: state.changedDecisionCount + (changed ? 1 : 0),
+        blockedPreview: undefined,
+        notice: undefined,
       };
       if (changed) {
         const prev = allOptions(scenario).find((o) => o.id === state.draft.optionId);
@@ -322,55 +465,113 @@ export function labReducer(scenario: Scenario, state: LabState, action: LabActio
       return next;
     }
 
-    case "SET_REASONS":
-      if (state.submitted) return state;
+    case "SET_REASONS": {
+      const dpId = decisionPointIdOf(phase);
+      if (dpId && state.decisions[dpId]) return state;
       return { ...state, draft: { ...state.draft, reasonIds: action.reasonIds } };
+    }
 
-    case "SET_TEXT":
-      if (state.submitted) return state;
+    case "SET_TEXT": {
+      const dpId = decisionPointIdOf(phase);
+      if (dpId && state.decisions[dpId]) return state;
       return { ...state, draft: { ...state.draft, text: action.text.slice(0, 280) } };
+    }
 
     case "SUBMIT_DECISION": {
-      if (phase.type !== "decide" || state.submitted) return state;
+      const dpId = decisionPointIdOf(phase);
+      if (!dpId || state.decisions[dpId] || state.trainingStop) return state;
+      const dp = getDecisionPoint(scenario, dpId);
       const { optionId, reasonIds, text } = state.draft;
-      if (!optionId || reasonIds.length === 0) return state;
-      const dp = getDecisionPoint(scenario, phase.decisionPointId);
-      const option = dp.options.find((o) => o.id === optionId)!;
-      const reasons = reasonIds.map((r) => dp.reasons.find((x) => x.id === r)?.label ?? r);
+      if (!optionId) return state;
+      const option = dp.options.find((o) => o.id === optionId);
+      if (!option) return state;
+      const effect = resolveEffect(scenario, state, option);
+      // A request-info pause never requires a reason; otherwise honor the point's rule.
+      const needsReason = effect !== "request-info" && !dp.reasonsOptional;
+      if (needsReason && reasonIds.length === 0) return state;
+
+      const trimmed = text.trim();
+      const reasonLabels = reasonIds.map((r) => dp.reasons.find((x) => x.id === r)?.label ?? r);
+      // A blocked capacity proposal shows its own "blocked" consequence when provided.
+      const consequenceId = effect === "blocked-preview" && option.blockedConsequenceId ? option.blockedConsequenceId : option.consequenceId;
+      const consequence = getConsequence(scenario, consequenceId);
+      const guided = state.mode === "guided";
+      const timeToDecisionMs = action.now - (state.decisionPhaseEnteredAt ?? state.startedAt ?? action.now);
+
+      // --- Non-committing: request more information (explicit, non-penalized pause) ---
+      if (effect === "request-info") {
+        return log(
+          scenario,
+          { ...state, infoRequested: true, notice: { tone: "info", text: option.immediateFeedback ?? "More information requested. The modeled values shown are unchanged." } },
+          { type: "infoRequested", ref: option.id, detail: option.label, at: action.now, lane: "info" },
+        );
+      }
+
+      // --- Non-committing: blocked preview. Committed network state is unchanged. ---
+      if (effect === "blocked-preview") {
+        const next: LabState = {
+          ...state,
+          blockedPreview: { decisionPointId: dpId, consequenceId, optionId: option.id },
+          sawBlockedPreview: true,
+          notice: { tone: "caution", text: consequence?.headline ?? "That proposal exceeds the modeled limit. Nothing was committed." },
+        };
+        return log(scenario, next, { type: "blockedPreviewShown", ref: option.id, detail: consequence?.resultLabel ?? option.label, at: action.now, lane: "outcome" });
+      }
+
+      // --- Critical unsupported choice ---
+      if (effect === "training-stop") {
+        if (guided) {
+          // Guided: an in-place correction the learner can retry at this decision.
+          let next: LabState = {
+            ...state,
+            corrections: state.corrections + 1,
+            draft: { ...state.draft, optionId: undefined },
+            notice: { tone: "caution", text: option.immediateFeedback ?? "That isn't supported here. Review why, then choose again." },
+          };
+          next = log(scenario, next, { type: "retried", ref: option.id, detail: option.label, at: action.now, lane: "decision" });
+          return next;
+        }
+        // Independent: record the choice, end the attempt, jump to debrief. No silent auto-correct.
+        const committed: CommittedDecision = { decisionPointId: dpId, optionId, reasonIds, text: trimmed, effect, consequenceId, at: action.now, timeToDecisionMs };
+        let next: LabState = {
+          ...state,
+          decisions: { ...state.decisions, [dpId]: committed },
+          submitted: state.submitted ?? { optionId, reasonIds, text: trimmed, at: action.now, timeToDecisionMs },
+          consequenceId,
+          trainingStop: { decisionPointId: dpId, consequenceId, optionId, reason: consequence?.headline ?? "Unsupported action" },
+        };
+        if (reasonIds.length) next = log(scenario, next, { type: "decisionReason", ref: reasonIds.join(","), detail: reasonLabels.join("; ") + (trimmed ? ` — "${trimmed}"` : ""), at: action.now, lane: "decision" });
+        next = log(scenario, next, { type: "trainingStopped", ref: option.id, detail: consequence?.resultLabel ?? option.label, at: action.now, lane: "outcome" });
+        return enterPhase(scenario, next, debriefIndex(scenario), action.now);
+      }
+
+      // --- Committing: commit / defer ---
+      const committed: CommittedDecision = { decisionPointId: dpId, optionId, reasonIds, text: trimmed, effect, consequenceId, at: action.now, timeToDecisionMs };
       let next: LabState = {
         ...state,
-        submitted: {
-          optionId,
-          reasonIds,
-          text: text.trim(),
-          at: action.now,
-          timeToDecisionMs: action.now - (state.decisionPhaseEnteredAt ?? state.startedAt ?? action.now),
-        },
+        decisions: { ...state.decisions, [dpId]: committed },
+        submitted: state.submitted ?? { optionId, reasonIds, text: trimmed, at: action.now, timeToDecisionMs },
+        consequenceId,
+        blockedPreview: undefined,
+        notice: undefined,
       };
-      next = log(scenario, next, {
-        type: "decisionReason",
-        ref: reasonIds.join(","),
-        detail: reasons.join("; ") + (text.trim() ? ` — "${text.trim()}"` : ""),
-        at: action.now,
-        lane: "decision",
-      });
-      // Execute: close the selected tie
-      next = { ...next, devices: { ...next.devices, [option.deviceId]: "closed" }, consequenceId: option.consequenceId };
-      next = log(scenario, next, {
-        type: "decisionSubmitted",
-        ref: option.id,
-        detail: `${option.label} closed`,
-        at: action.now,
-        lane: "decision",
-      });
-      const consequence = getConsequence(scenario, option.consequenceId);
-      next = log(scenario, next, {
-        type: "consequenceShown",
-        ref: consequence?.id,
-        detail: consequence?.resultLabel,
-        at: action.now,
-        lane: "outcome",
-      });
+      if (reasonIds.length) {
+        next = log(scenario, next, { type: "decisionReason", ref: reasonIds.join(","), detail: reasonLabels.join("; ") + (trimmed ? ` — "${trimmed}"` : ""), at: action.now, lane: "decision" });
+      }
+      // Operate a device only for a committing tie-selection option.
+      if (effect === "commit" && option.deviceId) {
+        next = { ...next, devices: { ...next.devices, [option.deviceId]: "closed" } };
+      }
+      const submitType: LogType =
+        phase.type === "plan" ? "capacityScreened"
+          : phase.type === "followup" ? "followupAcknowledged"
+            : phase.type === "handoff" ? "handoffRecorded"
+              : "decisionSubmitted";
+      next = log(scenario, next, { type: submitType, ref: option.id, detail: option.label, at: action.now, lane: "decision" });
+      if (effect === "defer") {
+        next = log(scenario, next, { type: "requestDeferred", ref: option.id, detail: consequence?.resultLabel ?? option.label, at: action.now, lane: "outcome" });
+      }
+      next = log(scenario, next, { type: "consequenceShown", ref: consequence?.id, detail: consequence?.resultLabel, at: action.now, lane: "outcome" });
       return enterPhase(scenario, next, next.phaseIndex + 1, action.now);
     }
 
@@ -406,9 +607,26 @@ export function evaluatePredicate(scenario: Scenario, state: LabState, p: Eviden
     case "inspectedAllOptions":
       return options.every((o) => inspected(o.id).length > 0);
     case "selectedOption":
-      return Boolean(state.submitted && p.optionIds.includes(state.submitted.optionId));
+      return Object.values(state.decisions).some((d) => p.optionIds.includes(d.optionId));
     case "outcome":
-      return getConsequence(scenario, state.consequenceId)?.outcome === p.outcome;
+      return Object.values(state.decisions).some((d) => getConsequence(scenario, d.consequenceId)?.outcome === p.outcome)
+        || getConsequence(scenario, state.consequenceId)?.outcome === p.outcome;
+    case "mode":
+      return state.mode === p.mode;
+    case "trainingStopped":
+      return Boolean(state.trainingStop) === p.value;
+    case "sawBlockedPreview":
+      return state.sawBlockedPreview === p.value;
+    case "requestedInfo":
+      return state.infoRequested === p.value;
+    case "committedEffect":
+      return Object.values(state.decisions).some((d) => p.effects.includes(d.effect));
+    case "fixtureFits": {
+      const f = activeFixture(scenario, state);
+      return Boolean(f && deriveCapacity(f).fits) === p.value;
+    }
+    case "or":
+      return p.predicates.some((x) => evaluatePredicate(scenario, state, x));
     case "viewedInfo": {
       const hits = p.infoIds.filter((id) => state.viewedInfo.includes(id)).length;
       return p.mode === "all" ? hits === p.infoIds.length : p.mode === "any" ? hits > 0 : hits === 0;
@@ -509,6 +727,12 @@ export function systemChanges(scenario: Scenario, state: LabState): SystemChange
     faultIsolated: "Fault section isolated · {detail}",
     normalSourceRestored: "Restored from normal source · {detail}",
     decisionSubmitted: "Restoration path executed · {detail}",
+    capacityScreened: "Capacity screen · {detail}",
+    blockedPreviewShown: "Blocked (preview only) · {detail}",
+    requestDeferred: "Request deferred · {detail}",
+    followupAcknowledged: "Crew follow-up · {detail}",
+    handoffRecorded: "Handoff recorded · {detail}",
+    trainingStopped: "Training stop · {detail}",
     consequenceShown: "Result · {detail}",
     scenarioStarted: "{detail}",
   };

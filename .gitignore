@@ -10,3 +10,7 @@ next-env.d.ts
 /pixel*.png
 /pixelart*.png
 /*.psd
+
+# Local design input only — never commit or publish the brief, source mockup, or brand drop.
+# Relevant production assets are copied into public/ by hand.
+/GridOps-Brief/
