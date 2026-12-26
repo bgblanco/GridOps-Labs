@@ -62,7 +62,7 @@ export const dl001: Scenario = {
 
   topology: {
     viewBox: { width: 1000, height: 390 },
-    revealFeeders: [{ feeder: "F121", atPhase: "ph-plan" }],
+    revealFeeders: [{ feeder: "F121", atPhase: "ph-review" }],
     nodes: [
       { id: "src120", kind: "source", x: 40, y: 170, label: "SUMMIT SUB", sublabel: "Bank 1", labelAt: "above" },
       { id: "n1", kind: "junction", x: 150, y: 170 },

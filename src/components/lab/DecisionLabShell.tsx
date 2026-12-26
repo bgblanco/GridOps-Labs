@@ -72,6 +72,8 @@ export function DecisionLabShell({ scenario, headingLevel = 2 }: { scenario: Sce
   const [inspectPath, setInspectPath] = useState<string | undefined>();
   const [changedIds, setChangedIds] = useState<string[]>([]);
   const [mapOpen, setMapOpen] = useState(true);
+  const [expanded, setExpanded] = useState(false);
+  const [zoom, setZoom] = useState(1);
   const [beforeSnapshot, setBeforeSnapshot] = useState<GridSnapshot | null>(null);
   const phase = currentPhase(scenario, state);
   const view = liveSystemView(scenario, state);
@@ -171,6 +173,19 @@ export function DecisionLabShell({ scenario, headingLevel = 2 }: { scenario: Sce
   useEffect(() => {
     if (selectedOptionPath) setMapOpen(true);
   }, [selectedOptionPath]);
+
+  // Close the expanded diagram on Escape.
+  useEffect(() => {
+    if (!expanded) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setExpanded(false);
+        setZoom(1);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [expanded]);
   const highlightGroups =
     phase.type === "consequence" || phase.type === "debrief"
       ? consequence?.highlightGroups ?? []
@@ -208,25 +223,48 @@ export function DecisionLabShell({ scenario, headingLevel = 2 }: { scenario: Sce
 
   const coverage = useMemo(() => inspectionCoverage(scenario, state), [scenario, state]);
 
+  const oneLineProps = {
+    scenario,
+    devices,
+    faultedEdges: faulted,
+    showFault,
+    selectable,
+    emphasized,
+    changedDeviceIds: changedIds,
+    highlightGroups,
+    pathGroup: phase.type === "decide" ? inspectPath : selectedOptionPath,
+    onSelectDevice,
+    hideFeeders,
+    title: `${env.grid} one-line, ${env.primaryFeeder}. ${view.customersInterrupted.toLocaleString("en-US")} customers interrupted.`,
+    description:
+      "Fictional training one-line. Solid teal lines are energized; dashed lines are de-energized. Open devices show OPEN; the blue outline marks the circuit under discussion.",
+  };
   const liveMap = (
     <div className="diagram-scroll">
-      <OneLineCanvas
-        scenario={scenario}
-        devices={devices}
-        faultedEdges={faulted}
-        showFault={showFault}
-        selectable={selectable}
-        emphasized={emphasized}
-        changedDeviceIds={changedIds}
-        highlightGroups={highlightGroups}
-        pathGroup={phase.type === "decide" ? inspectPath : selectedOptionPath}
-        onSelectDevice={onSelectDevice}
-        hideFeeders={hideFeeders}
-        title={`${env.grid} one-line, ${env.primaryFeeder}. ${view.customersInterrupted.toLocaleString("en-US")} customers interrupted.`}
-        description="Fictional training one-line. Solid teal lines are energized; dashed lines are de-energized. Open devices show OPEN; the blue outline marks an inspected restoration path."
-      />
+      <OneLineCanvas {...oneLineProps} />
     </div>
   );
+  const diagramOverlay = expanded ? (
+    <div role="dialog" aria-modal="true" aria-label={`${env.grid} one-line, ${env.primaryFeeder} — expanded`} className="fixed inset-0 z-50 flex flex-col bg-[color-mix(in_srgb,#05090d_93%,transparent)] p-3 sm:p-6">
+      <div className="flex items-center justify-between gap-3 text-desk-ink">
+        <p className="nameplate text-[0.72rem] text-[var(--accent)]">
+          {env.grid} <span className="text-desk-rule">•</span> {env.primaryFeeder} <span className="text-desk-rule">•</span> {view.customersInterrupted.toLocaleString("en-US")} out
+        </p>
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={() => setZoom((z) => Math.max(1, +(z - 0.25).toFixed(2)))} disabled={zoom <= 1} aria-label="Zoom out" className="btn btn-desk min-h-[44px] min-w-[44px] px-3 text-lg">−</button>
+          <span className="mono w-14 text-center text-xs text-desk-muted">{Math.round(zoom * 100)}%</span>
+          <button type="button" onClick={() => setZoom((z) => Math.min(3, +(z + 0.25).toFixed(2)))} disabled={zoom >= 3} aria-label="Zoom in" className="btn btn-desk min-h-[44px] min-w-[44px] px-3 text-lg">+</button>
+          <button type="button" onClick={() => { setExpanded(false); setZoom(1); }} className="btn btn-primary min-h-[44px] px-4">Close ✕</button>
+        </div>
+      </div>
+      <div className="mt-3 flex-1 overflow-auto rounded-[4px] border border-desk-rule bg-desk-2 p-2" style={{ WebkitOverflowScrolling: "touch" }}>
+        <div className="mx-auto min-w-full" style={{ width: `${zoom * 100}%` }}>
+          <OneLineCanvas {...oneLineProps} />
+        </div>
+      </div>
+      <p className="mt-2 text-center text-xs text-desk-muted">Scroll to pan · − / + to zoom · Esc to close</p>
+    </div>
+  ) : null;
   const mapNode =
     beforeSnapshot && phase.type !== "event" ? (
       <BeforeCurrentToggle
@@ -270,6 +308,9 @@ export function DecisionLabShell({ scenario, headingLevel = 2 }: { scenario: Sce
           )}
         </div>
       </header>
+
+      {/* Expanded, zoomable one-line overlay */}
+      {diagramOverlay}
 
       {/* Progress rail */}
       <LabProgress steps={progressSteps} currentIndex={phaseIdx} />
@@ -344,15 +385,28 @@ export function DecisionLabShell({ scenario, headingLevel = 2 }: { scenario: Sce
                   <StateChangeAnnouncement message={state.notice?.text} tone={state.notice?.tone} />
                 </div>
                 <div ref={mapRef} className="scroll-mt-16">
-                  <button
-                    type="button"
-                    onClick={() => setMapOpen((v) => !v)}
-                    aria-expanded={mapOpen}
-                    className="flex w-full items-center justify-between border-b border-desk-rule px-4 py-2 text-left lg:hidden"
-                  >
-                    <span className="nameplate text-[0.66rem] text-desk-muted">System map</span>
-                    <span className="mono text-xs text-desk-muted">{mapOpen ? "Hide ▴" : "Show ▾"}</span>
-                  </button>
+                  {/* Persistent one-line header: title + expand on every size; show/hide on mobile. */}
+                  <div className="flex w-full items-center justify-between gap-2 border-b border-desk-rule px-4 py-2">
+                    <span className="nameplate text-[0.66rem] text-desk-muted">System one-line</span>
+                    <div className="flex items-center gap-4">
+                      <button
+                        type="button"
+                        onClick={() => setExpanded(true)}
+                        aria-haspopup="dialog"
+                        className="mono inline-flex min-h-[32px] items-center gap-1 text-xs text-[var(--accent)] hover:underline"
+                      >
+                        Expand ⤢
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMapOpen((v) => !v)}
+                        aria-expanded={mapOpen}
+                        className="mono text-xs text-desk-muted lg:hidden"
+                      >
+                        {mapOpen ? "Hide ▴" : "Show ▾"}
+                      </button>
+                    </div>
+                  </div>
                   <div className={`${mapOpen ? "block" : "hidden"} lg:block`}>{mapNode}</div>
                 </div>
               </div>
