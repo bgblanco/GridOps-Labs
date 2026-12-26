@@ -380,7 +380,7 @@ export function DecisionLabShell({ scenario, headingLevel = 2 }: { scenario: Sce
                 <div className="grid gap-2 md:grid-cols-2">
                   {phase.infoIds.map((id) => {
                     const item = scenario.information.find((i) => i.id === id)!;
-                    return <InformationCard key={id} item={item} open={state.viewedInfo.includes(id)} onOpen={(infoId) => dispatch({ type: "VIEW_INFO", infoId, now: now() })} />;
+                    return <InformationCard key={id} item={item} open={state.viewedInfo.includes(id)} tokens={tokens} onOpen={(infoId) => dispatch({ type: "VIEW_INFO", infoId, now: now() })} />;
                   })}
                 </div>
                 <details className="rounded-[3px] border border-desk-rule bg-desk px-4 py-3 text-sm">

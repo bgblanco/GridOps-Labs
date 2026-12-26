@@ -692,13 +692,15 @@ export interface ReplayRow {
 
 /** Replay built strictly from the learner's own log. */
 export function buildReplay(scenario: Scenario, state: LabState): ReplayRow[] {
+  const tokens = capacityTokens(scenario, state);
   return state.log
     .filter((e) => scenario.replayLabels[e.type] !== undefined)
     .map((e) => ({
       seq: e.seq,
       time: formatSimClock(scenario.clock.start, e.sim),
-      label: (scenario.replayLabels[e.type] ?? e.type).replace("{detail}", e.detail ?? ""),
-      detail: e.detail,
+      // Replace {detail} first, then fill any capacity tokens carried in the detail text.
+      label: fillTokens((scenario.replayLabels[e.type] ?? e.type).replace("{detail}", e.detail ?? ""), tokens),
+      detail: e.detail ? fillTokens(e.detail, tokens) : undefined,
       lane: e.lane ?? "system",
     }));
 }
@@ -736,13 +738,14 @@ export function systemChanges(scenario: Scenario, state: LabState): SystemChange
     consequenceShown: "Result · {detail}",
     scenarioStarted: "{detail}",
   };
+  const tokens = capacityTokens(scenario, state);
   return state.log
     .filter((e) => labels[e.type] !== undefined)
     .map((e) => ({
       seq: e.seq,
       time: formatSimClock(scenario.clock.start, e.sim),
-      label: (labels[e.type] ?? e.type).replace("{detail}", e.detail ?? ""),
-      detail: e.detail,
+      label: fillTokens((labels[e.type] ?? e.type).replace("{detail}", e.detail ?? ""), tokens),
+      detail: e.detail ? fillTokens(e.detail, tokens) : undefined,
       lane: e.lane ?? "system",
     }))
     .reverse();

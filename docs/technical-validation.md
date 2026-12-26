@@ -29,6 +29,8 @@ numbers shown and the explanations can never drift apart.
 | DL001-DEMAND | Existing demand on the alternate path | 72 (base) / 58 (variant) load units | Abstract modeled demand; the figure the tie point alone does not reveal | Open |
 | DL001-LIMIT | Modeled complete-path limit | 100 load units | Stated as a property of the whole path, not the tie point | Open |
 | DL001-TIEROOM | Room at the tie point | 50 load units | Deliberately larger than the request so the tie "looks available" (the trap) | Open |
+| DL001-PATH-MAKEUP | Alternate path make-up | Smaller-conductor mid-section + load pocket between Cedar Flat and the tie | Qualitative only; no specific conductor sizes claimed. Explains why whole-path headroom < tie-point room | Open |
+| DL001-TREND | Existing demand trend | 72 (base) / 58 (variant), cold-night heating load | Abstract; no real load data. Explains why the request stacks on existing demand | Open |
 | DL001-BLOCKED | Blocked-preview consequence | Full request exceeds headroom by 8; committed state unchanged | Stated only as a modeled over-limit screen result; no claim about protection or conductor damage; nothing is committed | Open |
 | DL001-FULLOK | Variant full-transfer consequence | Full request screens within limit with 6 remaining | The "planning conclusion, not authorization" caveat is sufficient | Open |
 | DL001-RECLOSE | Breaker state description | CB-120 trips, recloses, locks out | Wording is generic and utility-neutral; no implied reclosing scheme | Open |

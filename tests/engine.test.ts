@@ -5,10 +5,12 @@ import {
   activeFixture,
   buildReplay,
   canAdvance,
+  capacityTokens,
   competencyEvidence,
   createInitialState,
   currentPhase,
   deriveCapacity,
+  fillTokens,
   labReducer,
   liveSystemView,
   type LabAction,
@@ -227,6 +229,25 @@ const choose = (s: LabState, optionId: string, reasonIds: string[] = []): LabSta
     }
   }
   console.log("✓ every reachable decision state has a valid way forward");
+}
+
+// No unfilled {tokens} leak into the replay or the info values the UI renders.
+{
+  let s = toPlan({ mode: "independent" });
+  s = choose(s, "opt-full", ["tie-has-room"]); // logs the full-block option label (has {requestBlock})
+  s = choose(s, "opt-defer", ["path-headroom"]);
+  s = choose(s, "opt-hold", []);
+  s = choose(s, "opt-record-defer", ["planning-only"]);
+  const replayText = buildReplay(dl001, s).map((r) => `${r.label} ${r.detail ?? ""}`).join("\n");
+  assert.doesNotMatch(replayText, /\{[a-zA-Z]+\}/, "replay must not show unfilled tokens");
+  // Info values the Assess step renders must resolve against the active fixture.
+  const tokens = capacityTokens(dl001, s)!;
+  for (const item of dl001.information) {
+    const filled = fillTokens(item.value ?? "", tokens) + " " + fillTokens(item.body, tokens);
+    assert.doesNotMatch(filled, /\{[a-zA-Z]+\}/, `info ${item.id} must not show unfilled tokens`);
+  }
+  assert.equal(tokens.existingDemand, "72", "base demand fills to 72");
+  console.log("✓ no unfilled {tokens} in replay or info values");
 }
 
 // Every SME flag is documented.
