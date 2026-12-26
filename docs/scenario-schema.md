@@ -12,12 +12,24 @@ Analytics observe the engine log (`src/lib/analytics/observe.ts`); they are not 
 
 Types live in `src/lib/scenario/schema.ts`. That file is the source of truth; this page explains it.
 
-## Adding a scenario
+## Adding a scenario (e.g. DL-003)
 
-1. Copy `src/lib/scenarios/dl-001.ts` to `dl-002.ts` and edit the data.
-2. Add it to the `scenarios` array in `src/lib/scenarios/index.ts`.
-3. Mark every fictional value that needs expert review with `sme(id, note)` and add the id to `docs/technical-validation.md`.
-4. It is live at `/labs/dl-002`. Nothing in the UI changes.
+1. Copy `src/lib/scenarios/dl-001.ts` to `dl-003.ts` and edit the data. Set
+   `metadata.slug` to the canonical slug (e.g. `dl-003-...`); the case is served
+   at `/scenarios/{slug}`.
+2. Add it to the `scenarios` array in `src/lib/scenarios/index.ts`. Add a matching
+   row to `src/lib/content/catalog.ts` (status `available` + the same `slug`) so it
+   appears in the `/scenarios` library.
+3. Choose the phase flow. Reuse `review` / `report` / `isolate` / `restore` for the
+   lead-in; use `plan` for an abstract-units capacity screen (needs `planning`),
+   `followup` for an interruption + competing message, `handoff` to document the
+   outcome, or the legacy `decide` for tie-selection. Set `metadata.modes` to the
+   coaching modes offered.
+4. Mark every fictional value that needs expert review with `sme(id, note)` and add
+   the id to `docs/technical-validation.md`.
+5. Add engine branch tests to `tests/engine.test.ts`. It is live at
+   `/scenarios/{slug}`. Nothing else in the UI changes — the shell switches on phase
+   `type`, never on scenario id.
 
 A scenario must pass the **quality rule**: at least one real judgment element (reasonable wrong choice, hidden consequence, incomplete or conflicting information, changing conditions, competing priorities, unexpected equipment behavior, an assumption to challenge, or a valid reason not to act). Record it in `metadata.judgmentElements`.
 
@@ -69,22 +81,55 @@ The UI always shows the label with a glyph so color is never the only cue.
 | `report` | Reads a field report | Always | `reportId`, `prompt` |
 | `isolate` | Selects devices to open | Every `requiredOpen` device is open | `requiredOpen`, `hints`, `defaultHint`, `successText`, `helpText` |
 | `restore` | Closes devices from the normal source | Every `close` device is closed and no fault is re-energized | `close`, `actionLabel`, `successText`, `afterText` |
-| `decide` | Inspects options, chooses, gives reasons | Decision submitted | `decisionPointId` |
+| `decide` | Inspects tie options, chooses, gives reasons | Decision committed | `decisionPointId` |
+| `plan` | Reads the abstract-units capacity screen, proposes | Decision committed | `decisionPointId`, needs `planning` |
+| `followup` | Reads a crew interruption + a competing message, replies | Decision committed | `decisionPointId`, `reportIds` |
+| `handoff` | Documents the planning conclusion | Decision committed | `decisionPointId` |
 | `consequence` | Watches the decision execute | Consequence shown | — |
-| `debrief` | Reviews decision, replay, evidence, gives feedback | Terminal | — |
+| `debrief` | Reviews decisions, replay, evidence, drill, gives feedback | Terminal | — |
 
 New phase types need an engine case and a UI branch; everything else is data.
 
+## Modes
+
+`metadata.modes` lists the coaching modes a scenario offers. The learner picks one
+in the intro (`SET_MODE`), default `independent`.
+
+- **Guided** reveals per-option senior-operator hints, a "Why?" explanation, and
+  immediate feedback; a critical unsupported choice becomes an in-place correction
+  the learner can retry.
+- **Independent** shows no answer cues; a critical unsupported choice ends the
+  attempt in a simulated training stop (shown in the debrief, replay preserved).
+
 ## Decisions
 
-A `DecisionPoint` has `options`, `reasons`, and prompts. Each `DecisionOption` has:
+A `DecisionPoint` has `options`, `reasons`, prompts, and a `kind`
+(`inspect` | `choice` | `capacity`). Each `DecisionOption` has an `effect`:
 
-- `deviceId` the engine closes when executed
-- `cues`: what's visible before inspection (use these to make the trap attractive)
-- `inspection`: `InspectionItem[]` keyed by a shared `category` (`source`, `transfer`, `path`, `upstream`, `note` in DL-001). Shared categories let evidence rules ask "did they check the path for every option?"
-- `consequenceId`
+- `commit` — operate `deviceId` (if any) and advance to the consequence.
+- `defer` — record a planning conclusion (no field action) and advance.
+- `blocked-preview` — show a non-committing blocked preview; committed network
+  state is unchanged and the learner stays on the decision (recoverable).
+- `training-stop` — a critical unsupported choice (independent ends the attempt;
+  guided corrects + allows retry).
+- `request-info` — an explicit, non-penalized pause.
 
-`Consequence.outcome` is `suitable` or `limited`. The UI never renders correct/incorrect.
+For the capacity screen, options carry a `proposal` (`full` | `defer`) instead of a
+fixed effect; the engine picks the effect from the active fixture (`full` is blocked
+when the request exceeds complete-path headroom, committed when it fits).
+`guidedHint` / `why` / `immediateFeedback` are shown only in guided mode.
+
+## Capacity planning (abstract units)
+
+`scenario.planning.variants` holds one or more `CapacityFixture`s
+(`pathLimit`, `existingDemand`, `requestBlock`, `tieRoom`). `deriveCapacity` computes
+headroom, fit, shortfall, and remaining from the active fixture — the single source
+of truth. Replay rotates to the next variant (so "always defer" fails). Displayed
+strings use tokens (`{existingDemand}`, `{pathHeadroom}`, `{exceedsBy}`, …) filled by
+`fillTokens`, so numbers and feedback never drift apart.
+
+`Consequence.outcome` is `suitable` | `limited` | `blocked` | `deferred` | `stopped`.
+The UI maps tone to color but never renders correct/incorrect.
 
 ## Evidence rules
 
