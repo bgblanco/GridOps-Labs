@@ -20,7 +20,7 @@ export function GridOpsHeader() {
         <Link href="/" className="text-ink" aria-label="GridOps Labs home">
           <Wordmark />
         </Link>
-        <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
+        <nav aria-label="Primary" className="hidden items-center gap-1 xl:flex">
           {site.nav.map((n) => {
             const active = pathname === n.href || pathname?.startsWith(n.href + "/");
             return (
@@ -40,7 +40,7 @@ export function GridOpsHeader() {
         </nav>
         <button
           type="button"
-          className="btn btn-ghost min-h-[44px] px-3 lg:hidden"
+          className="btn btn-ghost min-h-[44px] px-3 xl:hidden"
           aria-expanded={open}
           aria-controls="mobile-nav"
           onClick={() => setOpen((v) => !v)}
@@ -49,7 +49,7 @@ export function GridOpsHeader() {
         </button>
       </div>
       {open && (
-        <nav id="mobile-nav" aria-label="Primary" className="border-t border-rule bg-bg px-4 pb-5 pt-2 lg:hidden">
+        <nav id="mobile-nav" aria-label="Primary" className="border-t border-rule bg-bg px-4 pb-5 pt-2 xl:hidden">
           <ul className="grid">
             {[...site.nav, { href: "/contact", label: "Contact" }].map((n) => (
               <li key={n.href}>

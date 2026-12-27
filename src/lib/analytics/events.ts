@@ -26,7 +26,15 @@ export type AnalyticsEventName =
   | "feedbackSubmitted"
   | "emailSubmitted"
   | "challengeAnswered"
-  | "contactSubmitted";
+  | "contactSubmitted"
+  // GridOps Academy + Career Discovery (UI-fired; no personal data).
+  | "careerGuideOpened"
+  | "lessonStarted"
+  | "lessonCompleted"
+  | "exerciseStepCompleted"
+  | "exerciseCompleted"
+  | "workshopInterestConfirmed"
+  | "pilotInquiryConfirmed";
 
 export interface AnalyticsEvent {
   name: AnalyticsEventName;
